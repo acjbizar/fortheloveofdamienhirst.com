@@ -8,7 +8,7 @@
     <meta name="application-name" content="&#x1f499; Hirst">
     <meta name="description" content="Website + domain name, 2013. Homage to Damien Hirst (and Banksy). Requires WebGL support.">
     <meta name="theme-color" content="#ffffff">
-    <meta name="viewport" content="initial-scale=1,user-scalable=no,width=device-width">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta property="fb:admins" content="509248955">
     <meta property="og:description" content="Website + domain name, 2013. Homage to Damien Hirst (and Banksy). Requires WebGL support.">
     <meta property="og:image" content="https://fortheloveofdamienhirst.com/image.jpg">
@@ -25,13 +25,17 @@
     <link rel="manifest" href="https://fortheloveofdamienhirst.com/manifest.webmanifest">
     <link rel="shortcut icon" href="https://fortheloveofdamienhirst.com/favicon.ico">
     <style>
-        *{border:0;margin:0;outline:0;padding:0}
-        body,html{height:100%;overflow:hidden;width:100%}
+        html,body{height:100%;margin:0;overflow:hidden;width:100%}
         html{background:url('back.jpg') #fff;background-size:100% 100%}
+        #artwork{appearance:none;-webkit-appearance:none;background:transparent;border:0;cursor:pointer;display:block;height:100%;margin:0;padding:0;width:100%;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+        #artwork canvas{display:block}
+        #artwork:focus{outline:2px solid #fff;outline-offset:-4px;box-shadow:inset 0 0 0 6px #000}
+        #artwork:focus:not(:focus-visible){outline:none;box-shadow:none}
+        #status:not(:empty),noscript{background:#fff;color:#000;font:1rem/1.5 sans-serif;left:1em;padding:.5em;position:absolute;right:1em;text-align:center;top:1em}
     </style>
     <script type="application/ld+json">
         {
-            "@context": "http://schema.org",
+            "@context": "https://schema.org",
             "@type": "VisualArtwork",
             "name": "For The Love of Damien Hirst",
             "image": "https://fortheloveofdamienhirst.com/apple-touch-icon-precomposed.png",
@@ -45,151 +49,232 @@
                     "sameAs": "https://twitter.com/acj"}
             ],
             "artform": "website",
-            "accessModeSufficient": "visual"
+            "accessModeSufficient": "visual",
+            "interactivityType": "mixed",
+            "dateCreated": "2013"
         }
     </script>
 </head>
 <body>
+<button id="artwork" type="button" aria-label="Pause artwork" disabled></button>
+<p id="status" role="status"></p>
+<noscript>This artwork requires JavaScript and WebGL support.</noscript>
 <script src="three.min.js"></script>
-<script async src="https://www.googletagmanager.com/gtag/js?id=UA-6227584-61"></script>
 <script>
-    "use strict";
+    (function () {
+        "use strict";
 
-    // revolutions per second
-    var angularSpeed = 0.2;
-    var lastTime = 0;
-
-    // this function is executed on each animation frame
-    function animate(){
-        requestAnimationFrame(animate);
-        // update
-        var time = (new Date()).getTime();
-        var timeDiff = time - lastTime;
-        var angleChange = angularSpeed * timeDiff * 2 * Math.PI / 1000;
-        //cube.rotation.y += angleChange;
-        //cube.rotation.x -= angleChange;
-        cube.rotation.x = Date.now() * 0.0005;
-        cube.rotation.y = Date.now() * 0.001;
-        lastTime = time;
-        //cube.overdraw = true;
-
-        if(Math.random() > .8)
-        {
-            //context.save();
-            //context.clearRect(0, 0, canvas.width, canvas.height);
-            context.fillStyle = "rgb(" + rgb() + "," + rgb() + "," + rgb() + ")";
-            context.beginPath();
-            context.arc(28 + Math.round(Math.random() * 5) * diameter * 2, 28 + Math.round(Math.random() * 5) * (diameter-1) * 2, 28, 0, Math.PI*2, true);
-            context.closePath();
-            context.fill();
-            texture.needsUpdate = true;
-        }
-
-        // render
-        renderer.render(scene, camera);
-    }
-
-    // renderer
-    var renderer = new THREE.WebGLRenderer( {antialias:true} );
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    // camera
-    var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
-    camera.position.z = 500;
-
-    // scene
-    var scene = new THREE.Scene();
-
-    var canvas = document.createElement("canvas");
-    canvas.width = 559;
-    canvas.height = 496;
-    var context = canvas.getContext("2d");
-    context.fillStyle = "rgb(255,255,255)";
-    context.fillRect(0,0,559,496);
-
-    var radius = 28;
-    var diameter = radius * 2;
-    var x = radius;
-    var y = radius;
-
-    for(var j = 0; j < 5; ++j)
-    {
-        for(var i = 0; i < 5; ++i)
-        {
-            context.fillStyle = "rgb(" + rgb() + "," + rgb() + "," + rgb() + ")";
-            context.beginPath();
-            context.arc(x, y, radius, 0, Math.PI*2, true);
-            context.closePath();
-            context.fill();
-            x += diameter * 2;
-        }
-
-        x -= diameter * 10;
-        y += diameter * 2 - 2;
-    }
-
-    var materials = [];
-
-    for (i = 0; i<6; i++) {
-        var img = new Image();
-        if(i === 4)
-        {
-            var texture = new THREE.Texture( canvas );
-            texture.needsUpdate = true;
-            mat = new THREE.MeshLambertMaterial({color: 0xffffff, map: texture});
-        }
-        else
-        {
-            if(i === 5)
-            {
-                img.src = 'ballerina.jpg';
-            }
-            else
-            {
-                img.src = 'fff.png';
-            }
-
-            var tex = new THREE.Texture(img);
-            img.tex = tex;
-            img.onload = function() {
-                this.tex.needsUpdate = true;
+        var control = document.getElementById("artwork");
+        var status = document.getElementById("status");
+        var renderer, camera, scene, canvas, context, texture, cube;
+        var radius = 28;
+        var diameter = radius * 2;
+        var step = 1000 / 60;
+        var accumulated = 0;
+        var angleTime = Date.now();
+        var lastTime = null;
+        var pending = null;
+        var stopped = false;
+        var paused = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        var requestFrame = window.requestAnimationFrame;
+        var cancelFrame = window.cancelAnimationFrame;
+        var viewportWidth = 0;
+        var viewportHeight = 0;
+        var pixelRatio = 0;
+        if (!requestFrame || !cancelFrame) {
+            requestFrame = function (callback) {
+                return window.setTimeout(function () { callback(Date.now()); }, step);
             };
-
-            var mat = new THREE.MeshLambertMaterial({color: 0xffffff, map: tex});
+            cancelFrame = function (id) { window.clearTimeout(id); };
         }
 
-        materials.push(mat);
-    }
+        function rgb() {
+            return Math.round(Math.random() * 255);
+        }
 
-    var cubeGeometry = new THREE.CubeGeometry( 559/2, 496/2, 2.5);
-    var cube = new THREE.Mesh( cubeGeometry, new THREE.MeshFaceMaterial(materials) );
-    cube.overdraw = true;
-    scene.add(cube);
+        function spot(x, y) {
+            context.fillStyle = "rgb(" + rgb() + "," + rgb() + "," + rgb() + ")";
+            context.beginPath();
+            context.arc(x, y, radius, 0, Math.PI * 2, true);
+            context.closePath();
+            context.fill();
+        }
 
-    // add subtle blue ambient lighting
-    var ambientLight = new THREE.AmbientLight(0x04393f);
-    scene.add(ambientLight);
+        function updateSpot() {
+            if (Math.random() > .8) {
+                // Preserve the original rounded coordinate distribution,
+                // including the occasional clipped sixth row or column.
+                context.fillStyle = "rgb(" + rgb() + "," + rgb() + "," + rgb() + ")";
+                context.beginPath();
+                context.arc(28 + Math.round(Math.random() * 5) * diameter * 2,
+                    28 + Math.round(Math.random() * 5) * (diameter - 1) * 2,
+                    28, 0, Math.PI * 2, true);
+                context.closePath();
+                context.fill();
+                texture.needsUpdate = true;
+            }
+        }
 
-    // directional lighting
-    var directionalLight = new THREE.DirectionalLight(0xffffff);
-    directionalLight.position.set(1, 1, 1).normalize();
-    scene.add(directionalLight);
+        function paint() {
+            cube.rotation.x = angleTime * .0005;
+            cube.rotation.y = angleTime * .001;
+            renderer.render(scene, camera);
+        }
 
-    // start animation
-    animate();
+        function cancel() {
+            if (pending !== null) {
+                cancelFrame.call(window, pending);
+                pending = null;
+            }
+            lastTime = null;
+        }
 
-    function rgb()
-    {
-        return Math.round(Math.random() * 255);
-    }
+        function fail(message) {
+            stopped = true;
+            cancel();
+            control.disabled = true;
+            status.textContent = message;
+        }
 
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
+        function schedule() {
+            if (!stopped && !paused && !document.hidden && pending === null) {
+                pending = requestFrame.call(window, frame);
+            }
+        }
 
-    gtag('config', 'UA-6227584-61');
+        function frame(time) {
+            pending = null;
+            if (stopped || paused || document.hidden) { lastTime = null; return; }
+            var delta = lastTime === null ? 0 : Math.min(100, Math.max(0, time - lastTime));
+            lastTime = time;
+            angleTime += delta;
+            accumulated += delta;
+            // Keep the spot-changing process at the nominal original 60 Hz
+            // reference rate, independent of screen refresh rate.
+            while (accumulated + 1e-7 >= step) {
+                updateSpot();
+                accumulated = Math.max(0, accumulated - step);
+            }
+            try { paint(); } catch (error) { fail("WebGL rendering failed. Reload to try again."); }
+            schedule();
+        }
 
+        function resize() {
+            if (stopped) { return; }
+            var width = Math.max(1, control.clientWidth || window.innerWidth);
+            var height = Math.max(1, control.clientHeight || window.innerHeight);
+            var ratio = window.devicePixelRatio || 1;
+            if (width === viewportWidth && height === viewportHeight && ratio === pixelRatio) { return; }
+            viewportWidth = width;
+            viewportHeight = height;
+            pixelRatio = ratio;
+            try {
+                // r58 reads the public devicePixelRatio field in setSize().
+                renderer.devicePixelRatio = ratio;
+                renderer.setSize(width, height);
+                camera.aspect = width / height;
+                camera.updateProjectionMatrix();
+                paint();
+            } catch (error) { fail("WebGL rendering failed. Reload to try again."); }
+        }
+
+        function updateControl() {
+            control.setAttribute("aria-label", paused ? "Resume artwork" : "Pause artwork");
+        }
+
+        function init() {
+            try {
+                renderer = new THREE.WebGLRenderer({antialias: true});
+                if (!renderer.context) { throw new Error("WebGL unavailable"); }
+                renderer.domElement.setAttribute("aria-hidden", "true");
+                renderer.domElement.addEventListener("webglcontextlost", function () {
+                    // This historical renderer does not restore its GPU state.
+                    fail("WebGL context lost. Reload to restore the artwork.");
+                }, false);
+                control.appendChild(renderer.domElement);
+                camera = new THREE.PerspectiveCamera(45, 1, 1, 1000);
+                camera.position.z = 500;
+                scene = new THREE.Scene();
+
+                canvas = document.createElement("canvas");
+                canvas.width = 559;
+                canvas.height = 496;
+                context = canvas.getContext("2d");
+                if (!context) { throw new Error("Canvas unavailable"); }
+                context.fillStyle = "rgb(255,255,255)";
+                context.fillRect(0, 0, 559, 496);
+                var x = radius;
+                var y = radius;
+                for (var j = 0; j < 5; j++) {
+                    for (var i = 0; i < 5; i++) {
+                        spot(x, y);
+                        x += diameter * 2;
+                    }
+                    x -= diameter * 10;
+                    y += diameter * 2 - 2;
+                }
+
+                var materials = [];
+                var images = [];
+                var loaded = 0;
+                for (var face = 0; face < 6; face++) {
+                    var tex;
+                    if (face === 4) {
+                        texture = new THREE.Texture(canvas);
+                        texture.needsUpdate = true;
+                        tex = texture;
+                    } else {
+                        var img = new Image();
+                        tex = new THREE.Texture(img);
+                        images.push({image: img, texture: tex, src: face === 5 ? "ballerina.jpg" : "fff.png"});
+                    }
+                    materials.push(new THREE.MeshLambertMaterial({color: 0xffffff, map: tex}));
+                }
+                cube = new THREE.Mesh(new THREE.CubeGeometry(559 / 2, 496 / 2, 2.5), new THREE.MeshFaceMaterial(materials));
+                cube.overdraw = true;
+                scene.add(cube);
+                scene.add(new THREE.AmbientLight(0x04393f));
+                var directionalLight = new THREE.DirectionalLight(0xffffff);
+                directionalLight.position.set(1, 1, 1).normalize();
+                scene.add(directionalLight);
+
+                function ready(entry) {
+                    if (stopped) { return; }
+                    entry.texture.needsUpdate = true;
+                    loaded++;
+                    if (loaded !== images.length) { return; }
+                    angleTime = Date.now();
+                    if (!paused && !document.hidden) { updateSpot(); }
+                    resize();
+                    if (stopped) { return; }
+                    control.disabled = false;
+                    updateControl();
+                    control.onclick = function () {
+                        paused = !paused;
+                        updateControl();
+                        if (paused) { cancel(); } else { schedule(); }
+                    };
+                    window.addEventListener("resize", resize, false);
+                    document.addEventListener("visibilitychange", function () {
+                        if (document.hidden) { cancel(); } else { schedule(); }
+                    }, false);
+                    schedule();
+                }
+
+                for (var k = 0; k < images.length; k++) {
+                    (function (entry) {
+                        entry.image.onload = function () { ready(entry); };
+                        entry.image.onerror = function () { fail("An artwork texture could not be loaded. Reload to try again."); };
+                        entry.image.src = entry.src;
+                    }(images[k]));
+                }
+            } catch (error) {
+                fail("This artwork requires WebGL and Canvas 2D support.");
+            }
+        }
+
+        init();
+    }());
 </script>
 </body>
 </html>
